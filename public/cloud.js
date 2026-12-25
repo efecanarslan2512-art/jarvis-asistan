@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const J = window.J;
-  const { $ } = J;
+  const { $, $$ } = J;
 
   const SCOPE = [
     "https://www.googleapis.com/auth/gmail.readonly",
@@ -12,6 +12,7 @@
 
   const gState = { token: "", exp: 0, client: null, gisLoaded: false, gisLoading: false, email: "" };
   let gmailQuery = "";
+  let unreadEstimate = 0;
 
   /* ================= GOOGLE GİRİŞİ ================= */
   function clientId() {
@@ -239,6 +240,10 @@
       const profile = await pRes.json();
       gState.email = profile.emailAddress || "";
       gmailUI();
+      try {
+        const unreadRes = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&q=is%3Aunread");
+        if (unreadRes.ok) unreadEstimate = Number((await unreadRes.json()).resultSizeEstimate) || 0;
+      } catch { unreadEstimate = 0; }
 
       const q = gmailQuery ? "&q=" + encodeURIComponent(gmailQuery) : "";
       const lRes = await gfetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10" + q);
@@ -695,8 +700,7 @@
     if (github) github.textContent = "GitHub yenileniyor…";
     await Promise.all([loadGmail(), loadCalendar(true), loadGitHub()]);
     const mailRows = $$("#gmailList .mail-item").slice(0, 3);
-    const unread = $$("#gmailList .mail-item.unread").length;
-    const mailText = !tokenValid() ? "Google ile giriş yapılmadı." : "Okunmamış: " + unread + "\n" + (mailRows.length ? mailRows.map((n) => n.querySelector(".mail-from")?.textContent + " — " + n.querySelector(".mail-subject")?.textContent).join("\n") : "Son mail görünmüyor.");
+    const mailText = !tokenValid() ? "Google ile giriş yapılmadı." : "Okunmamış: " + unreadEstimate + "\n" + (mailRows.length ? mailRows.map((n) => n.querySelector(".mail-from")?.textContent + " — " + n.querySelector(".mail-subject")?.textContent).join("\n") : "Son mail görünmüyor.");
     const calText = !tokenValid() ? "Google ile giriş yapılmadı." : ($$("#calList .item").map((n) => n.innerText.replace(/\s+/g, " ").trim()).join("\n") || "Bugün etkinlik yok.");
     const ghText = !(J.settings.githubUser || "").trim() ? "Ayarlar'da GitHub kullanıcı adını kaydet." : (($$("#ghList .item").length || 0) + " depo. " + (("#ghSummary" && $("#ghSummary")) ? $("#ghSummary").textContent : ""));
     if (mail) mail.textContent = mailText;
