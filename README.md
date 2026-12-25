@@ -59,8 +59,8 @@ Statik dosyalar `public/` klasöründedir. `worker.js` Cloudflare Worker üzerin
 ## NVIDIA sohbeti
 
 1. [build.nvidia.com](https://build.nvidia.com/)'dan `nvapi-` ile başlayan bir anahtar oluştur.
-2. Jarvis → Ayarlar bölümüne anahtarı ve model adını gir. Önerilen varsayılan: `nvidia/nemotron-3.5-lightning-30b-a3b`.
-3. Anahtar `localStorage` içinde bu tarayıcıda kalır ve yalnızca sohbet isteğinde aynı kaynaklı `/api/ai` Worker proxy'sine gönderilir. Proxy isteği `integrate.api.nvidia.com`'a iletir, anahtarı kaydetmez.
+2. Jarvis → Ayarlar bölümüne anahtarı ve model adını gir. Güncel katalogdan gelen öneriler: `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3.5-bolt-e4b`, `nvidia/nemotron-3-ultra-550b-a55b`.
+3. Anahtar `localStorage` içinde bu tarayıcıda kalır ve yalnızca sohbet isteğinde aynı kaynaklı `/api/ai` Worker proxy'sine gönderilir. Proxy isteği `integrate.api.nvidia.com`'a iletir, anahtarı kaydetmez. Seçilen model 410 döndürürse Jarvis sıradaki güncel modeli deneyip seçimi kaydeder.
 
 ## GitHub bağlantısı
 

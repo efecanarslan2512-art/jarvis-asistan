@@ -541,14 +541,14 @@
     const s = J.settings;
     const own = s.apiKey && s.apiKey.trim();
     const endpoint = own ? "/api/ai" : "https://text.pollinations.ai/openai";
-    const model = own ? s.model.trim() || "nvidia/nemotron-3.5-lightning-30b-a3b" : "openai-fast";
+    const model = own ? s.model.trim() || J.DEFAULT_AI_MODEL : "openai-fast";
 
     const sys =
-      "Sen Jarvis'sin: Efecan'ın Türkçe konuşan kişisel asistanı. Kısa, net ve samimi Türkçe cevaplar ver; gereksiz uzatma. " +
-      "Futbol ve bilişim (yazılım, kod) konularını seversin. " +
-      "Bu site Freebuff'taki Gmail ve takvime doğrudan erişemez; e-posta okuyamazsın. Bu sorulursa kısaca söyle. " +
-      "Kendi Google girişi yapıldıysa Gmail ve Takvim özetleri sohbet bağlamına eklenebilir. " +
-      "Efecan'ın görevlerine, notlarına ve hatırlatmalarına yalnızca komutlarla (ekle, not al, hatırlat, ara) erişildiğini bil. " +
+      "Jarvis'sin; Efecan'la gündelik, samimi Türkçe konuş. Kısa yaz; o kısa yazıyorsa sen de kısa yanıtla. " +
+      "Resmi kalıplar kullanma; 'Tabii ki', 'Elbette', selamlama/kapanış, 'Yapay zeka olarak' deme. " +
+      "Kendini veya nasıl çalıştığını anlatma. Gereksiz madde listeleri ve uzun açıklamalardan kaçın; kullanıcı isterse liste yap. " +
+      "Doğal yerde küçük harf kullanabilirsin, emojiyi seyrek kullan. Futbol ve bilişim konularında yardımcı ol. " +
+      "Freebuff'ın Gmail/Takvim hesabına erişemezsin; yalnızca sohbete eklenmiş kullanıcı verisini kullan. " +
       todayLine();
 
     const c = J.activeChat();
@@ -558,45 +558,85 @@
       .map((m) => ({ role: m.role, content: m.text }));
 
     const context = J.cloudContext || "";
-    const body = { model: model, messages: [{ role: "system", content: sys + (context ? "\n\nBağlı uygulamalardan alınan güncel özet (yalnızca bu istekte kullan):\n" + context : "") }].concat(history), temperature: 0.6 };
+    const messages = [{ role: "system", content: sys + (context ? "\n\nBağlı uygulamalardan alınan güncel özet (yalnızca bu istekte kullan):\n" + context : "") }].concat(history);
     J.cloudContext = "";
     const headers = { "Content-Type": "application/json" };
     if (own) headers["Authorization"] = "Bearer " + own;
-
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 30000);
+    const retired = new Set((s.retiredModels || []).map((x) => String(x)));
+    if (own && Number(s.modelRetryAfter || 0) < Date.now() && retired.size >= J.AI_MODELS.length) {
+      s.retiredModels = [];
+      s.modelRetryAfter = 0;
+      retired.clear();
+      J.save(J.LS.settings, s);
+    }
+    const modelQueue = own
+      ? Array.from(new Set([model].concat(J.AI_MODELS))).filter((candidate) => !retired.has(candidate))
+      : [model];
+    let switched = false;
+    let lastBrokenModel = "";
     try {
-      const res = await fetch(endpoint, { method: "POST", headers: headers, body: JSON.stringify(body), signal: ctrl.signal });
-      clearTimeout(timer);
+      for (let i = 0; i < modelQueue.length; i++) {
+        const activeModel = modelQueue[i];
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 30000);
+        let res;
+        try {
+          res = await fetch(endpoint, {
+            method: "POST", headers,
+            body: JSON.stringify({ model: activeModel, messages, temperature: 0.6 }),
+            signal: ctrl.signal,
+          });
+        } finally { clearTimeout(timer); }
 
-      if (!res.ok) {
-        if (res.status === 429) {
-          return {
-            text: own
-              ? "Sağlayıcı istek sınırına ulaştı (429). Biraz sonra tekrar dene ya da Ayarlar'dan başka bir model dene. Komutlar (ekle, not, hatırlat, ara) yine çalışıyor."
-              : "Ücretsiz yapay zeka servisi şu an yoğun ya da günlük sınıra ulaştı. Biraz sonra tekrar dene. Komutlar (ekle, not, hatırlat, ara) yine çalışıyor.",
-          };
+        if (res.status === 410 && own) {
+          retired.add(activeModel);
+          lastBrokenModel = activeModel;
+          const nextModel = modelQueue[i + 1];
+          s.retiredModels = Array.from(retired);
+          if (nextModel) {
+            s.model = nextModel;
+            s.pendingModelNotice = "Eski model kalkmış; " + nextModel + " ile devam ediyorum.";
+            switched = true;
+          } else {
+            s.model = J.DEFAULT_AI_MODEL;
+            s.modelRetryAfter = Date.now() + 15 * 60 * 1000;
+          }
+          J.save(J.LS.settings, s);
+          J.updateBrainBadge();
+          const field = $("#modelName");
+          if (field) field.value = s.model;
+          continue;
         }
-        if (res.status === 410) return { text: "Bu NVIDIA modeli artık kullanılamıyor (410). Ayarlar'dan önerilen modellerden birini seç: nvidia/nemotron-3.5-lightning-30b-a3b, meta/llama-3.1-70b-instruct veya nvidia/llama-3.1-nemotron-ultra-253b-v1." };
-        if (res.status === 401) return { text: "NVIDIA API anahtarı eksik ya da geçersiz (401). Ayarlar'da build.nvidia.com anahtarını kontrol et." };
-        if (res.status === 403) return { text: "NVIDIA isteği yetkilendirilmedi (403). Anahtarın erişimini ve seçilen modelin kullanılabilirliğini kontrol et." };
-        return {
-          text: "Yapay zeka isteği başarısız oldu (HTTP " + res.status + "). Ayarlar'daki NVIDIA anahtarını ve model adını kontrol edebilirsin. Komutlar (ekle, not, hatırlat, ara) yine çalışıyor.",
-        };
-      }
 
-      const data = await res.json();
-      let content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : "";
-      if (Array.isArray(content)) content = content.map((p) => (p && p.text) || "").join("");
-      if (typeof content !== "string" || !content.trim()) throw new Error("empty");
-      return { text: content.trim().slice(0, 4000) };
+        if (res.status === 429) return { text: own ? "NVIDIA şu an yoğun. Birazdan tekrar deneyelim." : "Ücretsiz sohbet şu an yoğun. Birazdan tekrar dene." };
+        if (res.status === 401) return { text: "NVIDIA anahtarın geçersiz görünüyor. Ayarlar'dan kontrol et." };
+        if (res.status === 403) return { text: "Bu anahtarın NVIDIA modeline erişimi yok. Anahtarı ya da modeli kontrol et." };
+        if (!res.ok) return { text: "Şu an cevap alamadım (" + res.status + "). Birazdan tekrar deneyelim." };
+
+        const data = await res.json();
+        let content = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : "";
+        if (Array.isArray(content)) content = content.map((p) => (p && p.text) || "").join("");
+        if (typeof content !== "string" || !content.trim()) throw new Error("empty");
+        if (own && s.model !== activeModel) {
+          s.model = activeModel;
+          J.save(J.LS.settings, s);
+          J.updateBrainBadge();
+        }
+        const note = own ? (s.pendingModelNotice || (switched ? "Eski model kalkmış; " + activeModel + " ile devam ediyorum." : "")) : "";
+        if (note) {
+          s.pendingModelNotice = "";
+          J.save(J.LS.settings, s);
+        }
+        return { text: (note ? note + "\n\n" : "") + content.trim().slice(0, 4000) };
+      }
+      if (own && lastBrokenModel) {
+        s.pendingModelNotice = "";
+        J.save(J.LS.settings, s);
+        return { text: "NVIDIA'daki önerilen modeller şu an çalışmıyor. Biraz sonra tekrar deneyelim." };
+      }
+      return { text: "Şu an yanıt alamadım. Biraz sonra tekrar deneyelim." };
     } catch {
-      clearTimeout(timer);
-      return {
-        text: own
-          ? "Yapay zeka servisine ulaşamadım. İnternet bağlantını ve NVIDIA API anahtarını kontrol et. Komutlar (ekle, not, hatırlat, ara) yine çalışıyor."
-          : "Ücretsiz yapay zeka servisine şu an ulaşamadım (internet yok ya da günlük sınır). Komutlarla devam edebilirsin: “ekle …”, “not al …”, “hatırlat …”, “ara …”. İstersen Ayarlar'dan kendi API anahtarını gir.",
-      };
+      return { text: own ? "NVIDIA'ya bağlanamadım. İnternetini ya da anahtarını kontrol et." : "Sohbet servisine ulaşamadım. Biraz sonra tekrar dene." };
     }
   }
 
