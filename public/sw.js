@@ -1,5 +1,5 @@
 /* Jarvis service worker: uygulama kabuğunu önbelleğe alır, çevrimdışı açılışı sağlar. */
-const VERSION = "jarvis-v2-3";
+const VERSION = "jarvis-v2-4";
 const SHELL = [
   "/",
   "/index.html",

@@ -57,7 +57,7 @@
     activeChatId: null,
     settings: {},
     ttsOn: true,
-    activeTab: "todos",
+    activeTab: "overview",
     hooks: {},
   };
   window.J = J;
@@ -158,10 +158,10 @@
   J.themeLabel = (c) => (THEMES.includes(c) ? THEME_LABEL[c] : "Otomatik");
 
   /* ---------- Sekmeler ---------- */
-  const TAB_NAMES = ["todos", "notes", "reminders", "gmail", "calendar", "github", "tools", "football", "settings"];
+  const TAB_NAMES = ["overview", "todos", "notes", "reminders", "gmail", "calendar", "github", "tools", "football", "settings"];
 
   J.switchTab = function (name) {
-    if (!TAB_NAMES.includes(name)) name = "todos";
+    if (!TAB_NAMES.includes(name)) name = "overview";
     J.activeTab = name;
     save(LS.tab, name);
     for (const b of $$(".tab")) {
@@ -705,7 +705,7 @@
     fillSettings();
     updateNet();
     renderSysInfo();
-    J.switchTab(TAB_NAMES.includes(J.activeTab) ? J.activeTab : "todos");
+    J.switchTab(TAB_NAMES.includes(J.activeTab) ? J.activeTab : "overview");
     if (J.initChat) J.initChat();
     if (J.initTools) J.initTools();
     if (J.initCloud) J.initCloud();
