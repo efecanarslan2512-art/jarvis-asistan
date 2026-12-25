@@ -559,6 +559,7 @@
 
     const context = J.cloudContext || "";
     const body = { model: model, messages: [{ role: "system", content: sys + (context ? "\n\nBağlı uygulamalardan alınan güncel özet (yalnızca bu istekte kullan):\n" + context : "") }].concat(history), temperature: 0.6 };
+    J.cloudContext = "";
     const headers = { "Content-Type": "application/json" };
     if (own) headers["Authorization"] = "Bearer " + own;
 
