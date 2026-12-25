@@ -61,6 +61,13 @@
     hooks: {},
   };
   window.J = J;
+  J.DEFAULT_AI_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
+  // IDs returned by NVIDIA's live OpenAI-compatible /v1/models catalog (2026-12-25).
+  J.AI_MODELS = [
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+  ];
 
   J.toast = function (text, kind, ms) {
     const box = $("#toasts");
@@ -105,9 +112,23 @@
     if (!J.chats.some((c) => c.id === J.activeChatId)) J.activeChatId = J.chats[0].id;
 
     J.settings = Object.assign(
-      { apiKey: "", model: "nvidia/nemotron-3.5-lightning-30b-a3b", baseUrl: "https://integrate.api.nvidia.com/v1", googleClientId: "", githubUser: "", githubToken: "" },
+      { apiKey: "", model: J.DEFAULT_AI_MODEL, retiredModels: [], pendingModelNotice: "", baseUrl: "https://integrate.api.nvidia.com/v1", googleClientId: "", githubUser: "", githubToken: "" },
       load(LS.settings, {})
     );
+    J.settings.retiredModels = Array.isArray(J.settings.retiredModels) ? J.settings.retiredModels : [];
+    const storedModel = String(J.settings.model || "").trim();
+    if (!J.AI_MODELS.includes(storedModel)) {
+      if (storedModel) J.settings.retiredModels = Array.from(new Set(J.settings.retiredModels.concat(storedModel)));
+      const closest = storedModel && J.AI_MODELS
+        .map((model) => ({ model, distance: modelDistance(storedModel.toLocaleLowerCase(), model.toLocaleLowerCase()) }))
+        .sort((a, b) => a.distance - b.distance)[0];
+      J.settings.model = J.DEFAULT_AI_MODEL;
+      J.settings.pendingModelNotice = !storedModel ? ""
+        : closest && closest.distance <= 12
+          ? "Model adını düzelttim; " + closest.model + " ile devam ediyorum."
+          : "Eski model kalkmış; " + J.DEFAULT_AI_MODEL + " ile devam ediyorum.";
+      save(LS.settings, J.settings);
+    }
     J.ttsOn = load(LS.tts, true) !== false;
     J.activeTab = load(LS.tab, "overview");
     J.city = load(LS.city, "Çorlu");
@@ -284,7 +305,7 @@
     const s = J.settings;
     const set = (id, v) => { const el = $(id); if (el) el.value = v || ""; };
     set("#apiKey", s.apiKey);
-    set("#modelName", s.model || "nvidia/nemotron-3.5-lightning-30b-a3b");
+    set("#modelName", s.model || J.DEFAULT_AI_MODEL);
     set("#baseUrl", "https://integrate.api.nvidia.com/v1");
     set("#googleClientId", s.googleClientId);
     set("#githubUser", s.githubUser);
@@ -296,7 +317,7 @@
     if (!badge) return;
     const own = (J.settings.apiKey || "").trim();
     if (own) {
-      badge.textContent = "Beyin: " + ((J.settings.model || "").trim() || "nvidia/nemotron-3.5-lightning-30b-a3b") + " (NVIDIA)";
+      badge.textContent = "Beyin: " + ((J.settings.model || "").trim() || J.DEFAULT_AI_MODEL) + " (NVIDIA)";
       badge.title = "NVIDIA sohbetin aynı kaynaklı proxy üzerinden çalışıyor; anahtar tarayıcıda tutuluyor.";
     } else {
       badge.textContent = "Beyin: Pollinations (ücretsiz, anahtarsız)";
@@ -309,13 +330,26 @@
     if (sf) {
       sf.addEventListener("submit", (e) => {
         e.preventDefault();
+        const chosen = $("#modelName").value.trim();
+        if (chosen && !J.AI_MODELS.includes(chosen)) {
+          const closest = J.AI_MODELS
+            .map((model) => ({ model, distance: modelDistance(chosen.toLocaleLowerCase(), model.toLocaleLowerCase()) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+          $("#settingsMsg").textContent = closest && closest.distance <= 12
+            ? "Bu model adı tanınmadı. Şunu mu demek istedin: " + closest.model + "?"
+            : "Bu model NVIDIA'nın güncel sohbet listesinde yok. Önerilen modellerden birini seç.";
+          $("#modelName").focus();
+          return;
+        }
         J.settings.apiKey = $("#apiKey").value.trim();
-        J.settings.model = $("#modelName").value.trim();
+        J.settings.model = chosen || J.DEFAULT_AI_MODEL;
+        J.settings.retiredModels = (J.settings.retiredModels || []).filter((model) => model !== J.settings.model);
+        J.settings.pendingModelNotice = "";
         J.settings.baseUrl = "https://integrate.api.nvidia.com/v1";
         save(LS.settings, J.settings);
         J.updateBrainBadge();
         $("#settingsMsg").textContent = J.settings.apiKey
-          ? 'Kaydedildi. NVIDIA üzerinden "' + (J.settings.model || "nvidia/nemotron-3.5-lightning-30b-a3b") + '" modeli kullanılacak.'
+          ? 'Tamam, ' + J.settings.model + ' modelini kullanıyorum.'
           : "Kaydedildi. Anahtar boş; ücretsiz Pollinations (anahtarsız) kullanılacak.";
         J.toast("Ayarlar kaydedildi.", "", 2600);
       });
@@ -352,6 +386,19 @@
         if (J.cloudRefresh) J.cloudRefresh();
       });
     }
+  }
+
+  function modelDistance(a, b) {
+    const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = row[0]; row[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const old = row[j];
+        row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = old;
+      }
+    }
+    return row[b.length];
   }
 
   /* ---------- Yedekleme: dışa / içe aktar ---------- */
