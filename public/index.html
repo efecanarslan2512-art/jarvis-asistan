@@ -358,13 +358,18 @@
             </div>
             <div class="field">
               <label for="modelName">Model adı</label>
-              <input id="modelName" type="text" maxlength="120" placeholder="nvidia/nemotron-3.5-lightning-30b-a3b" autocomplete="off" spellcheck="false">
+              <input id="modelName" type="text" maxlength="120" list="nvidiaModelOptions" placeholder="nvidia/nemotron-3.5-lightning-30b-a3b" autocomplete="off" spellcheck="false">
+              <datalist id="nvidiaModelOptions">
+                <option value="nvidia/nemotron-3.5-lightning-30b-a3b"></option>
+                <option value="nvidia/nemotron-3.5-bolt-e4b"></option>
+                <option value="nvidia/nemotron-3-ultra-550b-a55b"></option>
+              </datalist>
             </div>
             <div class="field">
               <label for="baseUrl">API adresi</label>
               <input id="baseUrl" type="url" maxlength="300" value="https://integrate.api.nvidia.com/v1" readonly aria-readonly="true">
             </div>
-            <p class="sub">Önerilen modeller: <code>nvidia/nemotron-3.5-lightning-30b-a3b</code>, <code>meta/llama-3.1-70b-instruct</code>, <code>nvidia/llama-3.1-nemotron-ultra-253b-v1</code>. Anahtar yalnızca bu tarayıcıda saklanır; istekler aynı kaynaklı Worker proxy'sinden NVIDIA'ya iletilir.</p>
+            <p class="sub">Güncel NVIDIA sohbet modelleri: <code>nvidia/nemotron-3.5-lightning-30b-a3b</code>, <code>nvidia/nemotron-3.5-bolt-e4b</code>, <code>nvidia/nemotron-3-ultra-550b-a55b</code>. Eski model 410 döndürürse sıradakini dener. Anahtar tarayıcıda kalır.</p>
             <button type="submit" class="btn">Kaydet</button>
             <p id="settingsMsg" class="sub" role="status"></p>
           </form>
