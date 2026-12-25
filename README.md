@@ -42,6 +42,10 @@ Canlı adres: https://jarvis-asistan-36yrmt.freebuff.site
 node tools/make-icons.mjs
 ```
 
+## Yerel deneme
+
+Statik dosyalar `public/` klasöründedir. `worker.js` Cloudflare Worker üzerinde çalışır; `/api/search` için worker gerekir. Salt arayüz için `public/` klasörünü herhangi bir statik sunucuyla açabilirsin (arama bağlantıları yine çalışır).
+
 ## Gmail'i kullanmak için (Efecan)
 
 1. Google Cloud Console'da proje aç; **Gmail API** ve **Google Calendar API**'yi etkinleştir.
